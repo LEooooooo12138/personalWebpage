@@ -4,6 +4,11 @@ export const languages = ["en", "zh"] as const;
 export type Language = (typeof languages)[number];
 export const fallbackLang: Language = "en";
 
+export const currentEmployer = {
+  en: "SUPCON Technology Co., Ltd.",
+  zh: "中控技术有限公司",
+} as const;
+
 export function isLanguage(value: unknown): value is Language {
   return languages.some((lang) => value === lang);
 }
@@ -26,7 +31,7 @@ export const messages = {
       typeLines: [
         "Hi, I'm Yuanle Yao.",
         "Full-Stack Developer + Product Builder.",
-        "Currently working at AI Negotiate Co., Ltd.",
+        `Currently working at ${currentEmployer.en}`,
       ],
       tagline:
         "Full-Stack Developer & Product Builder — from Melbourne to Hangzhou.",
@@ -82,10 +87,10 @@ export const messages = {
       send: "Send",
     },
     apiStatus: {
-      availabilityOpen: "AI Negotiate Co., Ltd.",
-      availabilityLater: "AI Negotiate Co., Ltd.",
+      availabilityOpen: currentEmployer.en,
+      availabilityLater: currentEmployer.en,
       focusItems: [
-        "Building product features at AI Negotiate Co., Ltd.",
+        `Building product features at ${currentEmployer.en}`,
         "Maintaining and iterating this personal website",
         "Continuing AI vision related technical exploration",
       ],
@@ -110,7 +115,7 @@ export const messages = {
       typeLines: [
         "你好，我是姚远乐。",
         "全栈开发者 + 产品构建者。",
-        "目前就职于智慧沟通有限公司。",
+        `目前就职于${currentEmployer.zh}。`,
       ],
       tagline: "全栈开发者 & 产品构建者 — 从墨尔本到杭州。",
       availability: "当前状态",
@@ -156,10 +161,10 @@ export const messages = {
       send: "发送",
     },
     apiStatus: {
-      availabilityOpen: "目前就职于智慧沟通有限公司",
-      availabilityLater: "目前就职于智慧沟通有限公司",
+      availabilityOpen: `目前就职于${currentEmployer.zh}`,
+      availabilityLater: `目前就职于${currentEmployer.zh}`,
       focusItems: [
-        "在智慧沟通有限公司参与产品研发",
+        `在${currentEmployer.zh}参与产品研发`,
         "持续维护并迭代个人主页 V3",
         "继续推进 AI 视觉相关技术研究",
       ],

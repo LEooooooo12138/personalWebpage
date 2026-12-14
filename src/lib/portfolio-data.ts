@@ -2,7 +2,7 @@
  * Unified bilingual static data — single source of truth for portfolio content.
  * Replaces DB/JSON imports for production; all content lives in code.
  */
-import { fallbackLang, isLanguage, type Language } from "./i18n";
+import { currentEmployer, fallbackLang, isLanguage, type Language } from "./i18n";
 import type {
   SkillsResponse,
   SkillCategory,
@@ -250,9 +250,9 @@ export const EXPERIENCES: Record<Language, ExperienceEntry[]> = {
     {
       id: "fd17ffdd-347c-4827-a7d7-ceae44dfb720",
       year: "2026",
-      title: "Software Engineer - AI Negotiate Co., Ltd.",
+      title: `Software Engineer - ${currentEmployer.en}`,
       description:
-        "Currently working at AI Negotiate Co., Ltd., participating in product development and technical implementation while continuing the V3 portfolio build.",
+        `Currently working at ${currentEmployer.en}, participating in product development and technical implementation while continuing the V3 portfolio build.`,
       note: "Keyword: current role and product engineering",
       skills: [
         { name: "React", category: "Front-End", color: "gold" },
@@ -260,9 +260,9 @@ export const EXPERIENCES: Record<Language, ExperienceEntry[]> = {
         { name: "Next.js", category: "Front-End", color: "gold" },
         { name: "SQL", category: "Back-End", color: "terracotta" },
       ],
-      zh_title: "智慧沟通有限公司 - 软件工程岗位",
+      zh_title: `${currentEmployer.zh} - 软件工程岗位`,
       zh_description:
-        "目前就职于智慧沟通有限公司，参与产品研发与技术落地，同时持续推进个人主页 V3 的迭代。",
+        `目前就职于${currentEmployer.zh}，参与产品研发与技术落地，同时持续推进个人主页 V3 的迭代。`,
       zh_note: "关键词：在职状态与工程实践",
     },
   ],
