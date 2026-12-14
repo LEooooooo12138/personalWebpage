@@ -238,12 +238,17 @@
 }
 
 .proj-clap-area {
-  display: flex; align-items: center; gap: 0.5rem;
+  display: grid; grid-template-columns: auto auto; align-items: center; gap: 0.5rem;
   position: relative; flex-shrink: 0;
+}
+.clap-error {
+  grid-column: 1 / -1; max-width: 12rem;
+  font-size: 0.75rem; color: var(--terracotta);
 }
 
 /* ── Clap Button ── */
 .clap-btn {
+  touch-action: manipulation; user-select: none; -webkit-touch-callout: none;
   display: flex; align-items: center; justify-content: center;
   width: 40px; height: 40px; border-radius: 50%;
   border: 1.5px solid rgba(160,124,48,0.35);

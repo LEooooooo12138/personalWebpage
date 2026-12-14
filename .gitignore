@@ -1,5 +1,6 @@
 # dependencies
 node_modules
+.pnpm-store/
 .pnp
 .pnp.js
 
@@ -17,6 +18,9 @@ dist/
 data/*.db
 data/*.db-shm
 data/*.db-wal
+data/*.db-journal
+backups/
+*.tsbuildinfo
 
 # logs
 logs

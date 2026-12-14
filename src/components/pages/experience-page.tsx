@@ -2,14 +2,13 @@
 
 import "@/app/experience.css";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Language } from "@/lib/i18n";
-import { useHydratedLanguage } from "@/lib/use-hydrated-language";
-import { narrativeEn, narrativeZh } from "@/lib/experience-narrative";
-import { ExperienceNode, ProjectSkill } from "@/types/portfolio";
+import { useEffect, useRef, useState } from "react";
+import { messages, type Language } from "@/lib/i18n";
+import type { Narrative } from "@/lib/experience-narrative";
+import type { ExperienceNode } from "@/types/portfolio";
 import { SkillTag } from "@/components/SkillTag";
 
-const NS = { narrativeEn, narrativeZh };
+type TimelineItem = ExperienceNode & { id: string; narrative?: Narrative };
 
 const tickBase: React.CSSProperties = {
   position: "absolute", left: "50%", transform: "translate(-50%, -50%)",
@@ -29,71 +28,63 @@ function parseKeywords(note?: string): string[] {
   return cleaned.split(/[,，、&]\s*/).filter(Boolean).map((s) => s.trim());
 }
 
-export function ExperiencePage({ serverLang }: { serverLang: Language }) {
-  const { m, lang, mounted } = useHydratedLanguage(serverLang);
-  const [progress, setProgress] = useState(0);
+export function ExperiencePage({
+  serverLang, items,
+}: {
+  serverLang: Language;
+  items: TimelineItem[];
+}) {
+  const m = messages[serverLang];
   const [activeIndex, setActiveIndex] = useState(-1);
   const [ticks, setTicks] = useState<number[]>([]);
   const [expanded, setExpanded] = useState<number | null>(null);
   const itemsRef = useRef<HTMLDivElement>(null);
   const itemEls = useRef<(HTMLDivElement | null)[]>([]);
-  const rafId = useRef(0);
-  const [expSkills, setExpSkills] = useState<Map<string, { name: string; category: string; color: string }[]>>(new Map());
 
   useEffect(() => {
-    if (!mounted) return;
     const container = itemsRef.current;
-    if (!container) return;
-    const items = itemEls.current.filter(Boolean) as HTMLDivElement[];
-    if (items.length === 0) return;
+    const rows = itemEls.current.filter((row) => row !== null);
+    if (!container || !rows.length) return;
 
-    const update = () => {
-      const viewH = window.innerHeight;
-      let active = -1;
-      for (let i = items.length - 1; i >= 0; i--) {
-        if (items[i].getBoundingClientRect().top < viewH * 0.5) { active = i; break; }
-      }
-      setActiveIndex(active);
-      const containerH = container.offsetHeight;
-      const newTicks = items.map((el) => (el.offsetTop + el.offsetHeight / 2) / (containerH || 1));
-      setTicks((prev) =>
-        prev.length === newTicks.length && prev.every((v, idx) => Math.abs(v - newTicks[idx]) < 0.001)
-          ? prev : newTicks
-      );
-      setProgress(active >= 0 ? (newTicks[active] ?? 0) : 0);
+    // Recalculate during scroll, expansion or font/layout changes, never on idle frames.
+    let frame = 0;
+    const scheduleUpdate = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        const midpoint = window.innerHeight / 2;
+        let active = rows.length - 1;
+        while (active >= 0 && rows[active].getBoundingClientRect().top >= midpoint) active--;
+        const height = container.offsetHeight || 1;
+        const positions = rows.map((row) => (row.offsetTop + row.offsetHeight / 2) / height);
+        setActiveIndex(active);
+        setTicks((prev) =>
+          prev.length === positions.length && prev.every((pos, i) => Math.abs(pos - positions[i]) < 0.001)
+            ? prev : positions
+        );
+      });
     };
+    const observer = new ResizeObserver(scheduleUpdate);
+    observer.observe(container);
+    rows.forEach((row) => observer.observe(row));
+    window.addEventListener("scroll", scheduleUpdate, { passive: true });
+    window.addEventListener("resize", scheduleUpdate);
+    scheduleUpdate();
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener("scroll", scheduleUpdate);
+      window.removeEventListener("resize", scheduleUpdate);
+    };
+  }, [items]);
 
-    let running = true;
-    const loop = () => { if (!running) return; update(); rafId.current = requestAnimationFrame(loop); };
-    rafId.current = requestAnimationFrame(loop);
-    return () => { running = false; cancelAnimationFrame(rafId.current); };
-  }, [mounted]);
+  function toggle(index: number) {
+    setExpanded((prev) => (prev === index ? null : index));
+  }
 
-
-  // Skills now come from the DB experiences fetch above
-
-
-  const toggle = useCallback((i: number) => {
-    setExpanded((prev) => (prev === i ? null : i));
-  }, []);
-
-  const narratives = lang === "zh" ? NS.narrativeZh : NS.narrativeEn;
-  const narMap = new Map(narratives.map((n) => [n.year, n]));
-
-  const [dbExperiences, setDbExperiences] = useState<(ExperienceNode & { id: string; skills?: ProjectSkill[] })[]>([]);
-  useEffect(() => {
-    if (!mounted) return;
-    fetch(`/api/experiences?lang=${lang}`)
-      .then((r) => r.json())
-      .then((data) => setDbExperiences(data))
-      .catch(() => {});
-  }, [mounted, lang]);
-
-  // Use DB data when available, fallback to i18n.ts hardcoded items
-  const items = dbExperiences.length > 0 ? dbExperiences : m.experience.items;
-  const years = items.map((item) => item.year);
-  const firstYear = years[0] ?? "2018";
-  const lastYear = years[years.length - 1] ?? "2026";
+  const progress = ticks[activeIndex] ?? 0;
+  const firstYear = items[0]?.year;
+  const lastYear = items[items.length - 1]?.year;
 
   return (
     <section className="exp-page" id="experience">
@@ -103,7 +94,7 @@ export function ExperiencePage({ serverLang }: { serverLang: Language }) {
       </div>
 
       <div className="exp-timeline-wrap" ref={itemsRef}>
-        {mounted && (
+        {ticks.length > 0 && (
           <div className="exp-progress" aria-hidden="true">
             <div className="exp-progress-track" />
             <div className="exp-progress-fill" style={{ height: `${progress * 100}%` }} />
@@ -117,15 +108,14 @@ export function ExperiencePage({ serverLang }: { serverLang: Language }) {
         <div className="reveal-stagger" data-reveal>
           {items.map((item, i) => {
             const keywords = parseKeywords(item.note);
-            const nar = narMap.get(item.year);
+            const nar = item.narrative;
             const hasDetail = !!(nar?.bullets.length || nar?.reflection);
-            // Use DB skills if available, else fallback to separate expSkills fetch
-            const itemSkills = (item as any).skills || expSkills.get(item.year) || [];
+            const itemSkills = item.skills ?? [];
             const isOpen = expanded === i;
 
             return (
               <div
-                key={item.year}
+                key={item.id}
                 className={`exp-item${activeIndex === i ? " active" : ""}${isOpen ? " expanded" : ""}`}
                 ref={(el) => { itemEls.current[i] = el; }}
                 onClick={() => hasDetail && toggle(i)}
@@ -152,7 +142,7 @@ export function ExperiencePage({ serverLang }: { serverLang: Language }) {
 
                   {itemSkills.length > 0 && (
                     <div className="exp-tech-tags">
-                      {itemSkills.map((s: any) => (
+                      {itemSkills.map((s) => (
                         <SkillTag key={s.name} name={s.name} color={s.color} size="sm" category={s.category || undefined} />
                       ))}
                     </div>

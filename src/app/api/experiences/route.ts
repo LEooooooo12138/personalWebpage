@@ -6,7 +6,7 @@ export async function GET(request: Request) {
   const lang = searchParams.get("lang") || "en";
   try {
     return NextResponse.json(getExperiences(lang));
-  } catch (err) {
+  } catch {
     return NextResponse.json(
       { error: "Failed to fetch experience data" },
       { status: 500 },

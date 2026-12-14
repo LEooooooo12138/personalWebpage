@@ -3,39 +3,29 @@
 import "@/app/home.css";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
-import { LiveStatus } from "@/types/portfolio";
-import { Language } from "@/lib/i18n";
-import { useHydratedLanguage } from "@/lib/use-hydrated-language";
+import { useEffect, useState } from "react";
+import { getDisplayStatus, type Language, messages } from "@/lib/i18n";
 
-const initialStatus: LiveStatus = {
-  availability: "Loading...",
-  currentFocus: "Loading...",
-  responseTime: "Loading...",
-  location: "Loading...",
-  timestamp: "",
-};
-
-export function HomePage({ serverLang }: { serverLang: Language }) {
-  const { m, lang, mounted } = useHydratedLanguage(serverLang);
-
-  const [status, setStatus] = useState<LiveStatus>(initialStatus);
+export function HomePage({ serverLang: lang }: { serverLang: Language }) {
+  const m = messages[lang];
+  const [now, setNow] = useState<Date | null>(null);
   const [visitCount, setVisitCount] = useState<number | null>(null);
-
-  const fetchStatus = useCallback(async () => {
-    const response = await fetch(`/api/status?lang=${lang}`);
-    if (!response.ok) return;
-    setStatus((await response.json()) as LiveStatus);
-  }, [lang]);
+  // Render the first published fact even when the client clock never starts.
+  const status = getDisplayStatus(lang, now ?? new Date(0));
 
   useEffect(() => {
-    // Defer initial fetch to avoid blocking TBT
-    const bootTimer = setTimeout(() => { void fetchStatus(); }, 300);
-    const timer = setInterval(fetchStatus, 20000);
-    return () => { clearTimeout(bootTimer); clearInterval(timer); };
-  }, [fetchStatus]);
+    const updateClock = () => setNow(new Date());
+    const first = setTimeout(updateClock, 0);
+    const timer = setInterval(updateClock, 20_000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(timer);
+    };
+  }, []);
 
   useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
     const page = "home";
     const sessionKey = "site_visit_session_id";
     const pageVisitedKey = `site_page_visited_${page}`;
@@ -51,6 +41,7 @@ export function HomePage({ serverLang }: { serverLang: Language }) {
       const visited = sessionStorage.getItem(pageVisitedKey) === "1";
       if (!visited) {
         const response = await fetch("/api/visits", {
+          signal,
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ page, sessionId }),
@@ -62,29 +53,29 @@ export function HomePage({ serverLang }: { serverLang: Language }) {
           return;
         }
       }
-      const countResponse = await fetch(`/api/visits?page=${page}`);
+      const countResponse = await fetch(`/api/visits?page=${page}`, { signal });
       if (countResponse.ok) {
         const countData = (await countResponse.json()) as { count?: number };
         if (typeof countData.count === "number") setVisitCount(countData.count);
       }
     };
-    // Defer visit counter sync to avoid blocking TBT
-    const timer = setTimeout(() => { void syncVisitCounter(); }, 300);
-    return () => clearTimeout(timer);
+    // Storage access or the optional API may fail. The rest of the page stays usable.
+    const timer = setTimeout(() => {
+      syncVisitCounter().catch(() => {
+        if (!signal.aborted) setVisitCount(null);
+      });
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, []);
-
-  const exploreLinks = [
-    { href: "/skills", title: m.home.links[0]?.title ?? "Skills", desc: m.home.links[0]?.desc ?? "" },
-    { href: "/experience", title: m.home.links[1]?.title ?? "Experience", desc: m.home.links[1]?.desc ?? "" },
-    { href: "/projects", title: m.home.links[2]?.title ?? "Projects", desc: m.home.links[2]?.desc ?? "" },
-    { href: "/lab", title: m.home.links[3]?.title ?? "Lab", desc: m.home.links[3]?.desc ?? "" },
-  ];
 
   return (
     <>
       {/* ═══ HERO ═══ */}
       <section className="hero" id="hero">
-                <div className="hero-bg-word" id="hero-bg-word">YAO</div>
+        <div className="hero-bg-word" id="hero-bg-word">YAO</div>
         <div className="hero-content">
           <div className="hero-left">
             <h1>Yuanle<br /><span className="line2">Yao</span></h1>
@@ -99,7 +90,7 @@ export function HomePage({ serverLang }: { serverLang: Language }) {
           </div>
         </div>
         <div className="scroll-indicator" id="scroll-indicator">
-          <span>Scroll</span>
+          <span>{lang === "zh" ? "向下滚动" : "Scroll"}</span>
           <div className="scroll-line" />
         </div>
       </section>
@@ -107,13 +98,13 @@ export function HomePage({ serverLang }: { serverLang: Language }) {
       {/* ═══ EXPLORE SECTION ═══ */}
       <section className="explore-section">
         <div className="explore-header reveal" data-reveal>
-          <h2>Explore</h2>
+          <h2>{lang === "zh" ? "探索" : "Explore"}</h2>
           <span className="explore-updated">
-            {mounted && status.timestamp ? new Date(status.timestamp).toLocaleTimeString() : "--:--:--"}
+            {now?.toLocaleTimeString() ?? "--:--:--"}
           </span>
         </div>
         <div className="explore-links reveal-stagger" data-reveal>
-          {exploreLinks.map((link, i) => (
+          {m.home.links.map((link, i) => (
             <Link key={link.href} href={link.href} className="explore-link">
               <div className="el-num">0{i + 1}</div>
               <div>

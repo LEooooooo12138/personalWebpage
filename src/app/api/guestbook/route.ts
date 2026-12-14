@@ -1,48 +1,29 @@
-import { insertGuestbookNote, listGuestbookNotes } from "@/lib/guestbook-db";
-import { NextResponse } from "next/server";
+import { database } from "@/lib/db/client";
+import { listNotes, submitNote } from "@/lib/db/interactions";
+import { handle, inputText, InputError, json, noteCursor, readBody, submissionId } from "@/lib/interaction-api";
 
-type GuestbookPayload = {
-  author?: string;
-  message?: string;
-};
-
-export async function GET() {
-  try {
-    const notes = await listGuestbookNotes();
-    return NextResponse.json(notes);
-  } catch {
-    return NextResponse.json(
-      { error: "Failed to load guestbook notes." },
-      { status: 500 },
-    );
-  }
+export async function GET(request: Request) {
+  return handle(async () => {
+    const params = new URL(request.url).searchParams;
+    // Preserve the array response for callers using the original endpoint.
+    if (!params.has("limit") && !params.has("cursor")) {
+      return json((await listNotes(database(), 500)).items);
+    }
+    const limit = params.get("limit") ?? "20";
+    if (!/^(?:[1-9]\d?|100)$/.test(limit)) throw new InputError("Invalid limit.");
+    const cursor = noteCursor(params.get("cursor"));
+    return json(await listNotes(database(), Number(limit), cursor));
+  });
 }
 
 export async function POST(request: Request) {
-  const body = (await request.json().catch(() => ({}))) as GuestbookPayload;
-  const author = (body.author ?? "Anonymous").trim().slice(0, 24);
-  const message = (body.message ?? "").trim().slice(0, 160);
-
-  if (!message) {
-    return NextResponse.json(
-      { error: "Message must not be empty." },
-      { status: 400 },
-    );
-  }
-
-  const note = {
-    id: crypto.randomUUID(),
-    author: author || "Anonymous",
-    message,
-    createdAt: new Date().toISOString(),
-  };
-  try {
-    await insertGuestbookNote(note);
-    return NextResponse.json(note, { status: 201 });
-  } catch {
-    return NextResponse.json(
-      { error: "Failed to save guestbook note." },
-      { status: 500 },
-    );
-  }
+  return handle(async () => {
+    const body = await readBody(request);
+    const author = inputText(body.author ?? "", "author", 24) || "Anonymous";
+    const message = inputText(body.message, "message", 160);
+    if (!message) throw new InputError("Message must not be empty.");
+    const requestId = submissionId(body.requestId);
+    const { note, created } = await submitNote(database(), requestId, author, message);
+    return json(note, created ? 201 : 200);
+  });
 }
