@@ -176,6 +176,7 @@
 .lab-header h2 { font-family: var(--serif); font-size: 3rem; font-weight: 900; letter-spacing: -0.02em; line-height: 1; margin: 0; }
 .lab-header h2 .it { font-style: italic; color: var(--gold-contrast); }
 .lab-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; }
+.lab-col, .lab-input { min-width: 0; }
 .lab-col h3 { font-family: var(--serif); font-size: 1.4rem; font-weight: 700; margin-bottom: 0.5rem; }
 .lab-hint { font-size: 0.82rem; color: var(--text-hint); margin-bottom: 1rem; }
 .lab-input-group { display: flex; gap: 0.5rem; margin-bottom: 0.75rem; }
@@ -197,7 +198,15 @@
 .lab-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .lab-btn:disabled:hover { background: var(--text); transform: none; }
 
-.guest-note { padding: 0.75rem 0; border-bottom: 1px solid var(--border); transition: border-color 0.3s; }
+.guestbook-header { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
+.guestbook-action {
+  color: var(--gold-contrast); font: 600 0.82rem var(--sans);
+  background: transparent; border: none; padding: 0.3rem 0; cursor: pointer;
+}
+.guestbook-action:hover { text-decoration: underline; }
+.guestbook-action:disabled { opacity: 0.5; cursor: wait; text-decoration: none; }
+.guestbook-more, .guestbook-notes { margin-top: 1rem; }
+.guest-note { padding: 0.75rem 0; border-bottom: 1px solid var(--border); transition: border-color 0.3s; overflow-wrap: anywhere; }
 .guest-note:hover { border-color: var(--gold); }
 .guest-note .author { font-size: 0.85rem; font-weight: 600; color: var(--text-soft); }
 .guest-note .msg { font-size: 0.88rem; color: var(--text); margin: 0.2rem 0; }

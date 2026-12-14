@@ -1,13 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { useSelectedLayoutSegment } from "next/navigation";
 import clsx from "clsx";
 import { useLanguage } from "@/components/language-provider";
 
 export function SiteNav() {
-  const pathname = usePathname();
+  const segment = useSelectedLayoutSegment();
+  // Read the rendered route, not the potentially rewritten browser pathname.
+  return <Navigation key={segment} pathname={`/${segment ?? ""}`} />;
+}
+
+function Navigation({ pathname }: { pathname: string }) {
   const { m, toggleLang } = useLanguage();
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -19,19 +24,20 @@ export function SiteNav() {
     { href: "/lab", label: m.nav.lab },
   ];
 
-  const closeMenu = useCallback(() => setMenuOpen(false), []);
+  const closeMenu = () => setMenuOpen(false);
 
-  // Close menu on route change
-  useEffect(() => { closeMenu(); }, [pathname, closeMenu]);
-
-  // Lock body scroll when menu is open
   useEffect(() => {
-    if (menuOpen) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "";
-    }
-    return () => { document.body.style.overflow = ""; };
+    if (!menuOpen) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previous;
+      document.removeEventListener("keydown", onKeyDown);
+    };
   }, [menuOpen]);
 
   return (
@@ -47,6 +53,7 @@ export function SiteNav() {
             <Link
               key={link.href}
               href={link.href}
+              aria-current={pathname === link.href ? "page" : undefined}
               className={clsx("nav-link", pathname === link.href && "active")}
             >
               {link.label}
@@ -69,7 +76,7 @@ export function SiteNav() {
           <button
             className="nav-hamburger"
             onClick={() => setMenuOpen((prev) => !prev)}
-            aria-label={menuOpen ? "Close menu" : "Open menu"}
+            aria-label={menuOpen ? m.nav.closeMenu : m.nav.openMenu}
             aria-expanded={menuOpen}
           >
             <span className={clsx("hamburger-line", menuOpen && "open")} />
@@ -79,12 +86,12 @@ export function SiteNav() {
       </nav>
 
       {/* Mobile menu overlay */}
-      <div className={clsx("nav-mobile-menu", menuOpen && "visible")}>
+      <div className={clsx("nav-mobile-menu", menuOpen && "visible")} inert={!menuOpen}>
         {/* Close button */}
         <button
           className="nav-mobile-close"
           onClick={closeMenu}
-          aria-label="Close menu"
+          aria-label={m.nav.closeMenu}
         >
           ✕
         </button>
@@ -94,6 +101,7 @@ export function SiteNav() {
             <Link
               key={link.href}
               href={link.href}
+              aria-current={pathname === link.href ? "page" : undefined}
               className={clsx("nav-mobile-link", pathname === link.href && "active")}
               onClick={closeMenu}
             >

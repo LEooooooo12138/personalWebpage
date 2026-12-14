@@ -1,6 +1,10 @@
-import { Language } from "./i18n";
+import { notFound } from "next/navigation";
+import { isLanguage, type Language } from "./i18n";
 
-/** Returns default language. Client-side LanguageProvider handles cookie-based switching. */
-export async function getServerLang(): Promise<Language> {
-  return "en";
+export type LocalizedPageProps = { params: Promise<{ lang: string }> };
+
+export async function getServerLang(params: LocalizedPageProps["params"]): Promise<Language> {
+  const { lang } = await params;
+  if (!isLanguage(lang)) notFound();
+  return lang;
 }

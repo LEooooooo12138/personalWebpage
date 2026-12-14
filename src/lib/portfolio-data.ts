@@ -2,6 +2,7 @@
  * Unified bilingual static data — single source of truth for portfolio content.
  * Replaces DB/JSON imports for production; all content lives in code.
  */
+import { fallbackLang, isLanguage, type Language } from "./i18n";
 import type {
   SkillsResponse,
   SkillCategory,
@@ -55,7 +56,7 @@ export type ProjectEntry = Project & {
   zh_videoHint: string;
 };
 
-export const PROJECTS: Record<string, ProjectEntry[]> = {
+export const PROJECTS: Record<Language, ProjectEntry[]> = {
   en: [
     {
       id: "personal-web-v3",
@@ -140,7 +141,7 @@ export type ExperienceEntry = ExperienceNode & {
   zh_note: string;
 };
 
-export const EXPERIENCES: Record<string, ExperienceEntry[]> = {
+export const EXPERIENCES: Record<Language, ExperienceEntry[]> = {
   en: [
     {
       id: "5360363e-1aa1-4706-b97d-54c0aacb2bdc",
@@ -280,9 +281,9 @@ EXPERIENCES.zh = EXPERIENCES.en.map((e) => ({
 // ═══════════════════════════════════════════════
 
 /** Maps skill name → which projects use it */
-function buildProjectRefs(): Map<string, UsedInRef[]> {
+function buildProjectRefs(lang: Language): Map<string, UsedInRef[]> {
   const map = new Map<string, UsedInRef[]>();
-  for (const proj of PROJECTS.en) {
+  for (const proj of PROJECTS[lang]) {
     for (const skill of proj.skills) {
       if (!map.has(skill.name)) map.set(skill.name, []);
       map.get(skill.name)!.push({
@@ -292,51 +293,14 @@ function buildProjectRefs(): Map<string, UsedInRef[]> {
         time_period: proj.timePeriod,
       });
     }
-  }
-  return map;
-}
-
-/** Maps skill display name (zh) → which projects use it */
-function buildProjectRefsZh(projRefsEn: Map<string, UsedInRef[]>): Map<string, UsedInRef[]> {
-  const map = new Map<string, UsedInRef[]>();
-  for (const proj of PROJECTS.zh) {
-    for (const skill of proj.skills) {
-      if (!map.has(skill.name)) map.set(skill.name, []);
-      map.get(skill.name)!.push({
-        id: proj.id,
-        title: proj.title,
-        summary: proj.summary,
-        time_period: proj.timePeriod,
-      });
-    }
-  }
-  // Also copy over from en for skills that have the same name (no i18n change)
-  for (const [name, refs] of projRefsEn) {
-    if (!map.has(name)) map.set(name, refs);
   }
   return map;
 }
 
 /** Maps skill name → which experiences use it */
-function buildExperienceRefs(): Map<string, UsedInExpRef[]> {
+function buildExperienceRefs(lang: Language): Map<string, UsedInExpRef[]> {
   const map = new Map<string, UsedInExpRef[]>();
-  for (const exp of EXPERIENCES.en) {
-    for (const skill of exp.skills) {
-      if (!map.has(skill.name)) map.set(skill.name, []);
-      map.get(skill.name)!.push({
-        id: exp.id,
-        year: exp.year,
-        title: exp.title,
-        description: exp.description,
-      });
-    }
-  }
-  return map;
-}
-
-function buildExperienceRefsZh(): Map<string, UsedInExpRef[]> {
-  const map = new Map<string, UsedInExpRef[]>();
-  for (const exp of EXPERIENCES.zh) {
+  for (const exp of EXPERIENCES[lang]) {
     for (const skill of exp.skills) {
       if (!map.has(skill.name)) map.set(skill.name, []);
       map.get(skill.name)!.push({
@@ -453,17 +417,9 @@ const CATEGORY_DEFS: CategoryDef[] = [
   },
 ];
 
-// Build resolved SkillsResponse per language
-const _projRefsEn = buildProjectRefs();
-const _expRefsEn = buildExperienceRefs();
-const _projRefsZh = buildProjectRefsZh(_projRefsEn);
-const _expRefsZh = buildExperienceRefsZh();
-
-function buildSkillsResponse(
-  lang: "en" | "zh",
-  projRefs: Map<string, UsedInRef[]>,
-  expRefs: Map<string, UsedInExpRef[]>,
-): SkillsResponse {
+function buildSkillsResponse(lang: Language): SkillsResponse {
+  const projRefs = buildProjectRefs(lang);
+  const expRefs = buildExperienceRefs(lang);
   const categories: SkillCategory[] = CATEGORY_DEFS.map((cat) => ({
     id: cat.id,
     color: cat.color,
@@ -483,46 +439,38 @@ function buildSkillsResponse(
 
   return {
     categories,
-    languages: LANGUAGES[lang] as unknown as string[],
+    languages: [...LANGUAGES[lang]],
   };
 }
 
-const _SKILLS_EN = buildSkillsResponse("en", _projRefsEn, _expRefsEn);
-const _SKILLS_ZH = buildSkillsResponse("zh", _projRefsZh, _expRefsZh);
+const skillsByLanguage = {
+  en: buildSkillsResponse("en"),
+  zh: buildSkillsResponse("zh"),
+};
 
-// ═══════════════════════════════════════════════
-//  Public API
-// ═══════════════════════════════════════════════
+function locale(lang: string): Language {
+  return isLanguage(lang) ? lang : fallbackLang;
+}
 
 export function getSkills(lang: string): SkillsResponse {
-  return lang === "zh" ? _SKILLS_ZH : _SKILLS_EN;
+  return skillsByLanguage[locale(lang)];
 }
 
-export function getSkillsWithUsage(lang: string): SkillsResponse {
-  // same as getSkills since usage data is built-in
-  return getSkills(lang);
+// Usage and skill tags are already resolved in the static data.
+export const getSkillsWithUsage = getSkills;
+
+export function getProjects(lang: string): ProjectEntry[] {
+  return PROJECTS[locale(lang)];
 }
 
-export function getProjects(lang: string): Project[] {
-  return (PROJECTS[lang] || PROJECTS.en) as Project[];
+export const getProjectsWithSkills = getProjects;
+
+export function getProject(id: string, lang: string = fallbackLang): ProjectEntry | undefined {
+  return getProjects(lang).find((project) => project.id === id);
 }
 
-export function getProjectsWithSkills(lang: string): (Project & { skills: ProjectSkill[] })[] {
-  return (PROJECTS[lang] || PROJECTS.en) as (Project & { skills: ProjectSkill[] })[];
-}
-
-export function getProject(
-  id: string,
-  lang: string = "en",
-): (Project & { zh_title?: string; zh_summary?: string; zh_videoHint?: string }) | undefined {
-  const source = PROJECTS.en; // always use en as base for ids
-  return source.find((p) => p.id === id) as any;
-}
-
-export function getExperiences(
-  lang: string,
-): (ExperienceNode & { id: string; skills?: ProjectSkill[] })[] {
-  return (EXPERIENCES[lang] || EXPERIENCES.en) as any;
+export function getExperiences(lang: string): ExperienceEntry[] {
+  return EXPERIENCES[locale(lang)];
 }
 
 export function getProfile(): Record<string, string> {

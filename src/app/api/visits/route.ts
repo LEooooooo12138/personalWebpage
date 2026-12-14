@@ -1,37 +1,20 @@
-import { NextResponse } from "next/server";
-import { getPageVisitCount, recordPageVisit } from "@/lib/visit-counter-db";
-
-type VisitPayload = {
-  page?: string;
-  sessionId?: string;
-};
+import { database } from "@/lib/db/client";
+import { recordVisit, visitCount } from "@/lib/db/interactions";
+import { handle, inputText, InputError, json, pageName, readBody } from "@/lib/interaction-api";
 
 export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const page = (searchParams.get("page") ?? "home").trim();
-
-  try {
-    const count = await getPageVisitCount(page);
-    return NextResponse.json({ page, count });
-  } catch {
-    return NextResponse.json({ error: "Failed to read visit counter." }, { status: 500 });
-  }
+  return handle(async () => {
+    const page = pageName(new URL(request.url).searchParams.get("page") ?? "home");
+    return json(await visitCount(database(), page));
+  });
 }
 
 export async function POST(request: Request) {
-  const body = (await request.json().catch(() => ({}))) as VisitPayload;
-  const page = (body.page ?? "home").trim();
-  const sessionId = (body.sessionId ?? "").trim();
-
-  if (!sessionId) {
-    return NextResponse.json({ error: "sessionId is required." }, { status: 400 });
-  }
-
-  try {
-    const result = await recordPageVisit(page, sessionId);
-    return NextResponse.json({ page, count: result.count, incremented: result.incremented });
-  } catch {
-    return NextResponse.json({ error: "Failed to write visit counter." }, { status: 500 });
-  }
+  return handle(async () => {
+    const body = await readBody(request);
+    const page = pageName(body.page);
+    const sessionId = inputText(body.sessionId, "sessionId", 64);
+    if (!/^[a-zA-Z0-9-]+$/.test(sessionId)) throw new InputError("Invalid sessionId.");
+    return json(await recordVisit(database(), page, sessionId));
+  });
 }
-

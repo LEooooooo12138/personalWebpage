@@ -1,18 +1,17 @@
-import { NextResponse } from "next/server";
-import type { NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
+import { fallbackLang, isLanguage } from "@/lib/i18n";
 
 export function proxy(request: NextRequest) {
-  const lang = request.cookies.get("lang")?.value;
-  const response = NextResponse.next();
-
-  // Pass lang via header for potential server use
-  if (lang === "zh") {
-    response.headers.set("x-lang", "zh");
-  }
-
+  const url = request.nextUrl.clone();
+  const cookie = request.cookies.get("lang")?.value;
+  const lang = isLanguage(cookie) ? cookie : fallbackLang;
+  url.pathname = `/${lang}${url.pathname === "/" ? "" : url.pathname}`;
+  const response = NextResponse.rewrite(url);
+  response.headers.append("Vary", "Cookie");
   return response;
 }
 
 export const config = {
-  matcher: "/((?!api|_next/static|_next/image|favicon.ico).*)",
+  // Rewritten /en/* and /zh/* destinations must never be routed back to the public URL.
+  matcher: ["/", "/skills", "/experience", "/projects", "/lab"],
 };

@@ -11,7 +11,7 @@ export async function GET(request: Request) {
     return NextResponse.json(data, {
       headers: { "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400" },
     });
-  } catch (err) {
+  } catch {
     return NextResponse.json(
       { error: "Failed to fetch skills data" },
       { status: 500 }

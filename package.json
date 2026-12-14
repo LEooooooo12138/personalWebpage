@@ -1,17 +1,25 @@
 {
   "name": "v3-react",
-  "version": "0.1.0",
+  "version": "3.1.0",
+  "packageManager": "pnpm@11.9.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "npm run export-data && next build",
+    "build": "tsx scripts/prepare-preview.ts && next build",
     "start": "next start",
     "lint": "eslint",
-    "export-data": "npx tsx scripts/export-data.ts"
+    "typecheck": "next typegen && tsc --noEmit --incremental false",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "test:browser": "node --import tsx tests/browser.ts",
+    "db:migrate": "tsx --env-file-if-exists=.env.local scripts/migrate.ts",
+    "blob:migrate": "tsx --env-file-if-exists=.env.local scripts/blob-migration.ts"
   },
   "dependencies": {
-    "@vercel/blob": "^2.3.3",
-    "better-sqlite3": "^12.8.0",
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource-variable/noto-serif-sc": "^5.3.2",
+    "@fontsource-variable/playfair-display": "^5.3.1",
+    "@libsql/client": "^0.17.0",
     "clsx": "^2.1.1",
     "next": "16.2.2",
     "react": "19.2.4",
@@ -19,16 +27,15 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
-    "@types/bcryptjs": "^3.0.0",
-    "@types/better-sqlite3": "^7.6.13",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "bcryptjs": "^3.0.3",
+    "@vercel/blob": "^2.4.1",
     "eslint": "^9",
     "eslint-config-next": "16.2.2",
     "playwright": "^1.61.0",
     "tailwindcss": "^4",
+    "tsx": "^4.22.4",
     "typescript": "^5"
   },
   "browserslist": {
